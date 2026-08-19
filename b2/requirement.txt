@@ -1,0 +1,24 @@
+Phần 1. Phát hiện lỗi và phân tích nguyên nhân
+Lỗi 1: Sai điều kiện phân quyền trong require_admin()
+
+Hiện tượng: Dùng toán tử or (current_user["role"] == "admin" or current_user["is_active"]). Bất kỳ người dùng thông thường nào có trạng thái is_active == True đều thỏa mãn điều kiện và vượt qua bước kiểm tra quyền admin.
+
+Chứng minh: Gọi DELETE /admin/courses/1 với header Authorization: Bearer user-token trả về 200 OK thay vì 403 Forbidden.
+
+Lỗi 2: Middleware chặn toàn bộ request công khai (/health) và không lọc whitelist
+
+Hiện tượng: authentication_middleware kiểm tra if "authorization" not in request.headers trên toàn bộ đường dẫn mà không loại trừ các endpoint công khai.
+
+Chứng minh: Gửi GET /health không kèm header Authorization bị trả về 401 Unauthorized thay vì 200 OK.
+
+Lỗi 3: Middleware chặn phương thức CORS Preflight (OPTIONS)
+
+Hiện tượng: Trình duyệt luôn gửi request OPTIONS mà không đính kèm JWT token để thăm dò chính sách CORS. Middleware chặn ngay lập tức vì thiếu header Authorization.
+
+Chứng minh: Gửi OPTIONS /courses kèm Origin: http://localhost:5173 bị trả về 401 Unauthorized và thiếu các header CORS phản hồi.
+
+Lỗi 4: Cấu hình CORS mở toàn bộ nguồn truy cập (allow_origins=["*"])
+
+Hiện tượng: Cấu hình allow_origins=["*"] vi phạm yêu cầu bảo mật chỉ cho phép hai frontend cụ thể (http://localhost:3000 và http://localhost:5173).
+
+Chứng minh: Khi một nguồn không xác định ([https://unknown-website.com](https://unknown-website.com)) gửi request, hệ thống vẫn chấp nhận thay vì từ chối header CORS tương ứng.
